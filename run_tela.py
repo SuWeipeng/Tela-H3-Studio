@@ -34,11 +34,12 @@ def _ensure_root_path() -> None:
         os.environ["PYTHONPATH"] = os.pathsep.join([ROOT] + parts)
 
 
-def _pick_free_port(preferred: int = 17860) -> int:
+def _pick_free_port(preferred: int = 17860, host: str = "127.0.0.1") -> int:
+    bind_host = (host or "127.0.0.1").strip() or "127.0.0.1"
     for port in range(preferred, preferred + 30):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", port))
+                s.bind((bind_host, port))
                 return port
         except OSError:
             continue
@@ -63,8 +64,9 @@ def _run_supervisor(extra_args: list[str]) -> int:
     _ensure_root_path()
     env = os.environ.copy()
     env["TELA_SUPERVISED"] = "1"
+    listen_host = (env.get("TELA_HOST") or "127.0.0.1").strip() or "127.0.0.1"
     if not env.get("TELA_PORT"):
-        env["TELA_PORT"] = str(_pick_free_port(17860))
+        env["TELA_PORT"] = str(_pick_free_port(17860, listen_host))
 
     restart_timestamps: list[float] = []
     first_launch = True

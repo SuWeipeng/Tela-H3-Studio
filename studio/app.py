@@ -1083,8 +1083,8 @@ def _query_nvidia_smi_gpus() -> list[dict[str, Any]]:
             except ValueError:
                 phys_idx = len(gpus)
             cc = _parse_compute_cap(parts[5]) if len(parts) >= 6 else 0
-            v_tot = round(float(parts[3]) / 1024.0, 1) if parts[3] else 0.0
-            v_free = round(float(parts[4]) / 1024.0, 1) if parts[4] else 0.0
+            v_tot = round(_safe_float(parts[3], 0.0) / 1024.0, 1) if parts[3] else 0.0
+            v_free = round(_safe_float(parts[4], 0.0) / 1024.0, 1) if parts[4] else 0.0
             gpus.append({
                 "index": len(gpus),
                 "physical_index": phys_idx,
@@ -1137,8 +1137,10 @@ def enumerate_nvidia_gpus(force_refresh: bool = False) -> list[dict[str, Any]]:
     else:
         visible = smi_gpus
 
-    # On multi-GPU hosts, reconcile exact CUDA device ordinals & cc via `tela doctor --json --device N`
-    if len(visible) > 1 and TELA_EXE.is_file() and check_cublas_installed():
+    # On multi-GPU hosts or unified-memory GPUs (e.g. GB10 where nvidia-smi reports [N/A] VRAM),
+    # reconcile exact CUDA device ordinals, cc & VRAM via `tela doctor --json --device N`
+    need_reconcile = len(visible) > 1 or any(float(g.get("vram_total_gb") or 0.0) <= 0.0 for g in visible)
+    if visible and need_reconcile and TELA_EXE.is_file() and check_cublas_installed():
         reconciled: list[dict[str, Any]] = []
         for idx in range(len(visible)):
             data, _ = _probe_tela_doctor_json("", device=idx)
@@ -1220,9 +1222,9 @@ def inspect_nvidia_driver(device: int | None = None) -> dict[str, Any]:
         "driver_warn": "",
         "message": "待检测",
     }
-    if os.name != "nt":
-        return res
     if not _find_nvidia_smi():
+        if os.name != "nt":
+            return res
         res["driver_ok"] = False
         res["message"] = "未检测到 NVIDIA 显卡驱动（请先安装 NVIDIA 官方驱动 572+）"
         return res
@@ -1296,11 +1298,32 @@ def get_host_memory_info() -> dict[str, float]:
             pass
     else:
         try:
-            pages = os.sysconf("SC_PHYS_PAGES")
-            page_size = os.sysconf("SC_PAGE_SIZE")
-            total = round((pages * page_size) / (1024**3), 1)
-            info["ram_total_gb"] = total
-            info["commit_total_gb"] = total
+            meminfo: dict[str, int] = {}
+            meminfo_path = Path("/proc/meminfo")
+            if meminfo_path.is_file():
+                for line in meminfo_path.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if ":" not in line:
+                        continue
+                    k, v = line.split(":", 1)
+                    toks = v.strip().split()
+                    if toks and toks[0].isdigit():
+                        meminfo[k.strip()] = int(toks[0]) * 1024
+            if meminfo.get("MemTotal"):
+                ram_tot = meminfo["MemTotal"]
+                ram_avail = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+                swap_tot = meminfo.get("SwapTotal", 0)
+                swap_free = meminfo.get("SwapFree", 0)
+                info["ram_total_gb"] = round(ram_tot / (1024**3), 1)
+                info["ram_avail_gb"] = round(ram_avail / (1024**3), 1)
+                info["pagefile_gb"] = round(swap_tot / (1024**3), 1)
+                info["commit_total_gb"] = round((ram_tot + swap_tot) / (1024**3), 1)
+                info["commit_avail_gb"] = round((ram_avail + swap_free) / (1024**3), 1)
+            else:
+                pages = os.sysconf("SC_PHYS_PAGES")
+                page_size = os.sysconf("SC_PAGE_SIZE")
+                total = round((pages * page_size) / (1024**3), 1)
+                info["ram_total_gb"] = total
+                info["commit_total_gb"] = total
         except Exception:
             pass
     return info
@@ -11911,18 +11934,25 @@ def api_mcp_firewall(req: McpFirewallReq) -> dict[str, Any]:
 # ==============================================================================
 # Standalone Window Launcher & Entrypoint
 # ==============================================================================
-def _find_free_port(preferred: int = 17860) -> int:
+def _resolve_listen_host() -> str:
+    raw = (os.environ.get("TELA_HOST") or "").strip()
+    return raw or "127.0.0.1"
+
+
+def _find_free_port(preferred: int = 17860, host: str = "127.0.0.1") -> int:
+    bind_host = (host or "127.0.0.1").strip() or "127.0.0.1"
     for port in range(preferred, preferred + 30):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
-                s.bind(("127.0.0.1", port))
+                s.bind((bind_host, port))
                 return port
             except OSError:
                 continue
     return preferred
 
 
-def _resolve_listen_port() -> int:
+def _resolve_listen_port(host: str = "127.0.0.1") -> int:
+    bind_host = (host or "127.0.0.1").strip() or "127.0.0.1"
     raw = (os.environ.get("TELA_PORT") or "").strip()
     if raw.isdigit():
         pinned = int(raw)
@@ -11932,13 +11962,13 @@ def _resolve_listen_port() -> int:
             while time.monotonic() < deadline:
                 with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                     try:
-                        s.bind(("127.0.0.1", pinned))
+                        s.bind((bind_host, pinned))
                         return pinned
                     except OSError:
                         pass
                 time.sleep(0.15)
-            return _find_free_port(pinned)
-    return _find_free_port(17860)
+            return _find_free_port(pinned, bind_host)
+    return _find_free_port(17860, bind_host)
 
 
 def _open_app_window(url: str) -> None:
@@ -11964,12 +11994,15 @@ def main() -> None:
     global _UVICORN_SERVER
     import uvicorn
 
-    port = _resolve_listen_port()
-    url = f"http://127.0.0.1:{port}"
+    host = _resolve_listen_host()
+    port = _resolve_listen_port(host)
+    browser_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+    url = f"http://{browser_host}:{port}"
+    listen_url = f"http://{host}:{port}"
     cfg = load_config()
     mcp_st = _sync_mcp_server_from_config(cfg) if cfg.get("mcp_lan_enabled") else None
     print(f"\n========================================================")
-    print(f"  Tela Studio v{STUDIO_VERSION} {message('console.started')} / {message('console.started', 'en')}: {url}")
+    print(f"  Tela Studio v{STUDIO_VERSION} {message('console.started')} / {message('console.started', 'en')}: {listen_url}")
     if mcp_st and mcp_st.get("running"):
         for lu in (mcp_st.get("lan_urls") or [mcp_st.get("local_url")]):
             print(f"  [LAN MCP] {lu} (Bearer Token Auth)")
@@ -11977,7 +12010,7 @@ def main() -> None:
     print(f"========================================================\n")
     if os.environ.get("TELA_NO_BROWSER") != "1":
         threading.Thread(target=_open_app_window, args=(url,), daemon=True).start()
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
     server = uvicorn.Server(config)
     _UVICORN_SERVER = server
     try:
