@@ -6,6 +6,22 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.4.9 (2026-12-10)
+
+### Custom Duration & Comprehensive Studio ↔ `tela` Alignment Audit
+- **Video Custom Duration Fix (`durCustomMode`)**:
+  - Added an explicit `durCustomMode` state flag and `{ keepCustom: true }` option in `syncVidField('seconds', ...)`, eliminating the regression where choosing `Custom...` or clearing/editing values (including preset-matching numbers or empty intermediate states) snapped `#bVidDurPreset` / `#pVidDurPreset` back to a preset and hid the custom seconds input.
+- **Core CLI & Path Resolution Fixes**:
+  - **Inpaint `--frames` Auto-Alignment**: Automatically aligns Inpaint generation `--frames` to the uploaded canvas video frame count (`17k+5` / `4k+1` grid) when `--canvas` is probed, instead of defaulting to 5s.
+  - **ComfyUI Fallback & Env Forwarding**: Preserved `TELA_MODELS` across subprocess launches (`render`, `quantize`, `refmod`) and omitted `--models <primary>` when external ComfyUI fallback roots exist so upstream multi-root discovery continues working without read/write pollution; passed `--cuda-graph auto` explicitly to match UI defaults.
+  - **VAE & Text Encoder Precision Fidelity**: Emitted `--video-vae-decode` before `--quant vae-video-dec=...` so precision overrides never reset nested VAE paths; fixed global `text_quant` / legacy `text_int4` resolution precedence (`_resolve_auto_text_encoder_cli`), added full-key BF16/INT8 text-encoder inspection (`inspect_text_encoder_header`), and forwarded VRAM/RAM budget flags to `_worker_build_refmod()`.
+- **Upscale, Storyboard, Swap & Settings Hardening**:
+  - **Standalone Upscale Artifacts & Preflight**: Synced finished upscale `output_path` across `task_queue.py`, `mcp_server.py`, and gallery/history "2× Upscale" & last-frame handoffs; aligned SeedVR2 default modifiers (`overlap=2`, `tile-overlap=64`, `noise=1.0`, emitting explicit `0` values cleanly) and F32 checkpoint `quant=bf16` support; cleaned up standalone Upscale preflight summary chips (`openPreflightModal`).
+  - **Storyboard & Swap Safety**: Preserved per-shot overrides (`frames`, `seed`, `cfg`, `lora`, `sampler`, `steps`, `knots`, `shift`, `ref`), normalized bare scalar `--shift` (`X → X/3`), validated shot `steps >= 1`, reset trailing `refmod` state between shots, snapped `--pins` bounds to `17k+5` with windowed `keyframe-until` / `--ref-mask` mutex guards, detected nested CodecOPSD LoRAs, strictly validated `pcrg[:drop[:sigma]]`, stripped multi-ref audio `:suffix` tokens, and unlinked temporary blur files on swap failure.
+  - **Settings & Multi-GPU Polish**: Fixed `onSwitchGpuDevice` dropdown rollback after failed switches (`active_gpu_device`), clamped stale custom VRAM/RAM budgets on unrelated Settings saves, raised MCP `submit_video` `seconds` bound to `600`, and updated updater core file lists.
+
+---
+
 ## v0.4.8 (2026-12-10)
 
 ### Pipeline-Integrated Chained Upscaling & Guardrails

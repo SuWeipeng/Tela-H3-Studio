@@ -1,7 +1,7 @@
-# Tela Studio v0.4.8
+# Tela Studio v0.4.9
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.4.8](https://img.shields.io/badge/Release-v0.4.8-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.4.9](https://img.shields.io/badge/Release-v0.4.9-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.18 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.18%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,12 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.4.8）
+## 最新更新（v0.4.9）
+
+- **修复视频自定义时长回弹失效**：引入显式 `durCustomMode` 状态锁，彻底解决新手/专业模式下选择自定义秒数及清空/修改数值时自动切回预设并隐藏输入框的问题。
+- **全链路 `tela` 引擎参数对齐与审计加固**：修复局部重绘 `--frames` 底图帧数对齐、ComfyUI 回退目录发现（`TELA_MODELS` 与 `--models` 策略）、`--video-vae-decode` 传参顺序、`text_quant` 编码器优先级、独立超分历史/尾帧/MCP 全链路与 SeedVR2 `0` 值参数透传、故事板逐镜保真与 `shift`/`refmod` 重置、`--pins` `17k+5` 与分窗互斥、`--cuda-graph auto`、`refmod` 显存/内存预算转发、CodecOPSD/`pcrg` 校验、BF16 编码器全键扫描、多卡切换失败回滚及独立超分 Preflight 精简展示。
+
+### v0.4.8 更新要点
 
 - **视频生成 / 换人 / 生图管线级串联超分（方案 A · 保留独立「高清超分」页签）**：
   - 将生成后直出超分（`--upscaler`）提升为专业模式顶部管线与主卡片独立步骤（视频生成 **`05 高清超分`**、视频换人与超清生图 **`04 高清超分`**），配备一键直出开关（自动 Hard Deload 零叠加显存）、实时分辨率预估胶囊（如 `RelayVSR 2× → 2624x1472`）与分引擎微调项（RelayVSR `detail` / `interval`；SeedVR2 `color-fix` / `tile`）。
@@ -76,7 +81,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.8.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 `Tela-H3-Studio-v0.4.9.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py` 和 `启动Tela创作中台.bat` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text

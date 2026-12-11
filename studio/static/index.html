@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tela Studio v0.4.8</title>
+<title>Tela Studio v0.4.9</title>
 <script data-theme-init>
 (() => {
   try {
@@ -984,7 +984,7 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.8</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.9</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
@@ -1346,7 +1346,7 @@
           </div>
           <div id="bVidCustomSecWrap" class="hidden">
             <div class="lbl">自定义秒数 <span class="sub mono" id="bVidCustomSnapLbl">→ 56f</span></div>
-            <input type="number" class="mono" id="bVidCustomSec" value="2.5" min="0.5" max="600" step="0.1" placeholder="如 2.5" oninput="syncVidField('seconds', parseFloat(this.value))" />
+            <input type="number" class="mono" id="bVidCustomSec" value="2.5" min="0.5" max="600" step="0.1" placeholder="如 2.5" oninput="syncVidField('seconds', parseFloat(this.value), { keepCustom: true })" />
           </div>
           <div id="bVidAudioWrap">
             <div class="lbl">音频输出</div>
@@ -1869,7 +1869,7 @@
           <div class="g2 hidden" id="pVidCustomSecRow">
             <div>
               <div class="lbl">自定义时长（秒，支持小数如 2.5）</div>
-              <input type="number" class="mono" id="pVidCustomSec" value="2.5" min="0.5" max="600" step="0.1" placeholder="如 2.5" oninput="syncVidField('seconds', parseFloat(this.value))" />
+              <input type="number" class="mono" id="pVidCustomSec" value="2.5" min="0.5" max="600" step="0.1" placeholder="如 2.5" oninput="syncVidField('seconds', parseFloat(this.value), { keepCustom: true })" />
             </div>
             <div style="display:flex;align-items:flex-end;padding-bottom:8px;">
               <span class="sub mono" id="pVidCustomFramesLbl">自动贴合最近 17k+5 帧网格</span>
@@ -2766,7 +2766,7 @@
               </div>
               <div>
                 <div class="lbl">潜空间重叠帧 (overlap)</div>
-                <input type="number" class="mono" id="puOverlap" value="0" min="0" max="16" step="1" oninput="syncUpscaleField('overlap', this.value)" />
+                <input type="number" class="mono" id="puOverlap" value="2" min="0" max="16" step="1" oninput="syncUpscaleField('overlap', this.value)" />
               </div>
             </div>
             <div class="g3">
@@ -2776,11 +2776,11 @@
               </div>
               <div>
                 <div class="lbl">分块重叠 (tile-overlap)</div>
-                <input type="number" class="mono" id="puTileOverlap" value="0" min="0" max="512" step="8" oninput="syncUpscaleField('tileOverlap', this.value)" />
+                <input type="number" class="mono" id="puTileOverlap" value="64" min="0" max="512" step="8" oninput="syncUpscaleField('tileOverlap', this.value)" />
               </div>
               <div>
                 <div class="lbl">输入注入噪点 (noise 0–2)</div>
-                <input type="number" class="mono" id="puNoise" value="0.0" min="0" max="2" step="0.05" oninput="syncUpscaleField('noise', this.value)" />
+                <input type="number" class="mono" id="puNoise" value="1.0" min="0" max="2" step="0.05" oninput="syncUpscaleField('noise', this.value)" />
               </div>
             </div>
           </div>
@@ -3691,7 +3691,7 @@ const state = {
     shotsMode: 'frames', // frames | refmod
     shotsFollowFirst: true,
     shots: [{ prompt: '', seconds: 5, chain: true }, { prompt: '', seconds: 5, chain: true }],
-    prompt: '', aspect: '16:9', mp: '0.98', seconds: 5,
+    prompt: '', aspect: '16:9', mp: '0.98', seconds: 5, durCustomMode: false,
     audioMode: 'generate', lora: 'auto', loraStr: 1.0,
     upscaler: 'off', upscalerScale: 2, upscalerQuant: 'int8',
     upscalerDetail: 1.0, upscalerInterval: 15, upscalerColorFix: 'lab', upscalerTile: 0, lastUpscaler: 'relayvsr',
@@ -3713,7 +3713,7 @@ const state = {
   upscale: {
     inputPath: '', inputUrl: '', inputName: '', inputMediaType: '', inputMeta: null,
     upscaler: 'relayvsr', scale: 2, quant: 'int8',
-    detail: 1.0, interval: 15, colorFix: 'lab', batchSize: 0, overlap: 0, tile: 0, tileOverlap: 0, noise: 0.0,
+    detail: 1.0, interval: 15, colorFix: 'lab', batchSize: 0, overlap: 2, tile: 0, tileOverlap: 64, noise: 1.0,
     outName: '', batchCount: 1, batchSeedMode: 'random'
   }
 };
@@ -3730,6 +3730,7 @@ let pendingQueueMode = false;
 let lastSeenCompletionSeq = 0;
 let _galleryReloadPromise = null;
 let _submittingGen = false;
+let aiVidPromptFailed = false;
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3787,7 +3788,7 @@ async function apiJson(url, opts = {}) {
 async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.8');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.9');
     const wasBooted = !!window._booted;
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !wasBooted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
@@ -3996,7 +3997,6 @@ async function syncGalleryForCompletedTask(snap) {
   if (document.getElementById('taskDrawerModal')?.classList.contains('open')) {
     loadHistoryList();
   }
-  const isVidOut = ['swap', 'video', 'upscale'].includes(comp.kind) && !/\.png$/i.test(comp.output_name || comp.result_url || '');
   if (comp && comp.status === 'done' && ['swap', 'video', 'image', 'upscale'].includes(comp.kind)) {
     const resObj = comp.result || {
       kind: comp.kind,
@@ -4042,7 +4042,7 @@ function renderTopHardware() {
     return;
   }
   const envOk = env.cublas_ok && env.ffmpeg_ok && env.driver?.driver_ok !== false;
-  const anyReady = models.ready_for_swap || models.ready_for_video || models.ready_for_image;
+  const anyReady = models.ready_for_swap || models.ready_for_video || models.ready_for_image || models.ready_for_upscale;
 
   if (!envOk) {
     dot.className = 'dot warn';
@@ -4484,7 +4484,7 @@ function updateStepSummaries() {
   // Video cards
   const activeR = recipes.find(r => r.id === activeRecipeId);
   const pvCkpt = document.getElementById('pvCkpt')?.value || 'auto';
-  setCardSummary('pv-1', activeR ? (activeR.short_name || activeR.name) : (pvCkpt === 'auto' ? 'Auto' : pvCkpt.slice(0, 22)));
+  setCardSummary('pv-1', activeR ? I18n.protect(activeR.short_name || activeR.name) : (pvCkpt === 'auto' ? 'Auto' : I18n.protect(pvCkpt.slice(0, 22))));
   const vidParts = [];
   if (state.video.submode === 'multiref') vidParts.push(`多参 ${(state.video.multiItems || []).length}项`);
   else if (state.video.submode === 'fl2va') vidParts.push(`首尾帧 ${(state.video.firstPath ? 1 : 0) + (state.video.lastPath ? 1 : 0)}/2`);
@@ -4521,7 +4521,7 @@ function updateStepSummaries() {
 
   // Upscale cards
   const u = state.upscale;
-  setCardSummary('pu-1', `${u.inputName ? u.inputName.slice(0, 14) : '未选输入'} · ${u.upscaler} · ${u.scale}×`);
+  setCardSummary('pu-1', `${u.inputName ? I18n.protect(u.inputName.slice(0, 14)) : '未选输入'} · ${u.upscaler} · ${u.scale}×`);
   setCardSummary('pu-2', `${String(u.quant || 'int8').toUpperCase()} · ${String(u.upscaler || '').startsWith('relay') ? `detail=${u.detail}` : `fix=${u.colorFix}`}`);
 }
 
@@ -4688,6 +4688,7 @@ function setSwapEngine(eng, opts = {}) {
   updateSwapPinsHint();
   updateSwapCustomPreview();
   refreshCompatibilitySelects();
+  _refreshChainedUpscaleUi('swap');
   if (!opts.silent) schedulePreview(true);
 }
 
@@ -4724,8 +4725,7 @@ function syncSwapField(field, val) {
     if (pP && pP.value !== state.swap.pins) pP.value = state.swap.pins;
   }
   if (field === 'keyframeUntil') {
-    const ku = Math.max(0, Math.min(1, Number(val)));
-    state.swap.keyframeUntil = Number.isNaN(ku) ? 0.9 : ku;
+    state.swap.keyframeUntil = Math.max(0, Math.min(1, numOr(val, 0.9)));
     const pKu = document.getElementById('psKeyframeUntil');
     if (pKu && document.activeElement !== pKu) pKu.value = state.swap.keyframeUntil;
   }
@@ -5372,10 +5372,14 @@ function onVidDurPreset(prefix, val) {
   document.getElementById('bVidCustomSecWrap').classList.toggle('hidden', !isCust);
   document.getElementById('pVidCustomSecRow').classList.toggle('hidden', !isCust);
   if (!isCust) {
+    state.video.durCustomMode = false;
     syncVidField('seconds', parseFloat(val));
   } else {
-    const cur = parseFloat(document.getElementById(prefix === 'b' ? 'bVidCustomSec' : 'pVidCustomSec').value) || 2.5;
-    syncVidField('seconds', cur);
+    state.video.durCustomMode = true;
+    const input = document.getElementById(prefix === 'b' ? 'bVidCustomSec' : 'pVidCustomSec');
+    if (input && document.activeElement !== input) input.value = state.video.seconds;
+    syncVidField('seconds', state.video.seconds, { keepCustom: true });
+    if (input) { try { input.focus(); input.select(); } catch {} }
   }
 }
 
@@ -5385,21 +5389,34 @@ function syncVidField(field, val, opts = {}) {
   if (field === 'mp') { state.video.mp = val; document.getElementById('bVidMp').value = val; document.getElementById('pVidMp').value = val; }
   if (field === 'seconds') {
     const parsed = parseFloat(val);
+    // Partial/empty typing: keep the last valid seconds instead of hiding the custom box.
     if (!Number.isNaN(parsed) && parsed > 0) {
       state.video.seconds = Math.round(Math.max(0.5, Math.min(600, parsed)) * 100) / 100;
-      const bIn = document.getElementById('bVidCustomSec');
-      const pIn = document.getElementById('pVidCustomSec');
-      if (document.activeElement !== bIn) bIn.value = state.video.seconds;
-      if (document.activeElement !== pIn) pIn.value = state.video.seconds;
-      const presetKey = String(state.video.seconds);
-      const isPreset = ['2.5', '3', '5', '10', '15', '20', '30', '45', '60', '90', '120'].includes(presetKey);
-      const bPre = document.getElementById('bVidDurPreset');
-      const pPre = document.getElementById('pVidDurPreset');
+    }
+    const keepCustom = opts.keepCustom === true || (opts.keepCustom !== false && state.video.durCustomMode);
+    const bIn = document.getElementById('bVidCustomSec');
+    const pIn = document.getElementById('pVidCustomSec');
+    if (bIn && document.activeElement !== bIn) bIn.value = state.video.seconds;
+    if (pIn && document.activeElement !== pIn) pIn.value = state.video.seconds;
+    const presetKey = String(state.video.seconds);
+    const isPreset = ['2.5', '3', '5', '10', '15', '20', '30', '45', '60', '90', '120'].includes(presetKey);
+    const bPre = document.getElementById('bVidDurPreset');
+    const pPre = document.getElementById('pVidDurPreset');
+    if (keepCustom) {
+      // Custom mode stays sticky: equal-to-preset values must NOT snap the selects
+      // back or hide the focused custom input mid-typing.
+      state.video.durCustomMode = true;
+      if (bPre && bPre.value !== 'custom') bPre.value = 'custom';
+      if (pPre && pPre.value !== 'custom') pPre.value = 'custom';
+      document.getElementById('bVidCustomSecWrap')?.classList.remove('hidden');
+      document.getElementById('pVidCustomSecRow')?.classList.remove('hidden');
+    } else {
       const targetPre = isPreset ? presetKey : 'custom';
       if (bPre && bPre.value !== targetPre) bPre.value = targetPre;
       if (pPre && pPre.value !== targetPre) pPre.value = targetPre;
       document.getElementById('bVidCustomSecWrap')?.classList.toggle('hidden', isPreset);
       document.getElementById('pVidCustomSecRow')?.classList.toggle('hidden', isPreset);
+      if (!isPreset) state.video.durCustomMode = true;
     }
   }
   if (field === 'audio') {
@@ -5552,10 +5569,9 @@ function syncChainedUpscale(kind, field, val) {
   } else if (field === 'scale') st.upscalerScale = Number(val) || 2;
   else if (field === 'quant') st.upscalerQuant = String(val || 'int8');
   else if (field === 'detail') {
-    const n = Number(val);
-    st.upscalerDetail = Math.max(0, Math.min(1, Number.isFinite(n) ? n : 1.0));
+    st.upscalerDetail = Math.max(0, Math.min(1, numOr(val, 1.0)));
   } else if (field === 'interval') {
-    st.upscalerInterval = Math.max(1, Math.min(120, Math.round(Number(val) || 15)));
+    st.upscalerInterval = Math.max(1, Math.min(120, Math.round(numOr(val, 15))));
   } else if (field === 'colorFix') st.upscalerColorFix = String(val || 'lab');
   else if (field === 'tile') st.upscalerTile = Math.max(0, Math.round(Number(val) || 0));
 
@@ -5588,14 +5604,14 @@ function syncUpscaleField(field, val) {
   if (field === 'upscaler') u.upscaler = String(val || 'relayvsr');
   else if (field === 'scale') u.scale = Number(val) || 2;
   else if (field === 'quant') u.quant = String(val || 'int8');
-  else if (field === 'detail') u.detail = Math.max(0, Math.min(1, Number.isFinite(Number(val)) ? Number(val) : 1.0));
-  else if (field === 'interval') u.interval = Math.max(1, Math.round(Number(val) || 15));
+  else if (field === 'detail') u.detail = Math.max(0, Math.min(1, numOr(val, 1.0)));
+  else if (field === 'interval') u.interval = Math.max(1, Math.round(numOr(val, 15)));
   else if (field === 'colorFix') u.colorFix = String(val || 'lab');
-  else if (field === 'batchSize') u.batchSize = Math.max(0, Math.round(Number(val) || 0));
-  else if (field === 'overlap') u.overlap = Math.max(0, Math.round(Number(val) || 0));
-  else if (field === 'tile') u.tile = Math.max(0, Math.round(Number(val) || 0));
-  else if (field === 'tileOverlap') u.tileOverlap = Math.max(0, Math.round(Number(val) || 0));
-  else if (field === 'noise') u.noise = Math.max(0, Math.min(2, Number(val) || 0));
+  else if (field === 'batchSize') u.batchSize = Math.max(0, Math.round(numOr(val, 0)));
+  else if (field === 'overlap') u.overlap = Math.max(0, Math.round(numOr(val, 2)));
+  else if (field === 'tile') u.tile = Math.max(0, Math.round(numOr(val, 0)));
+  else if (field === 'tileOverlap') u.tileOverlap = Math.max(0, Math.round(numOr(val, 64)));
+  else if (field === 'noise') u.noise = Math.max(0, Math.min(2, numOr(val, 1.0)));
 
   const isRelay = !String(u.upscaler || '').toLowerCase().includes('seedvr2');
   if (isRelay) u.scale = 2;
@@ -5606,6 +5622,12 @@ function syncUpscaleField(field, val) {
   });
   ['bUpScale', 'puScale'].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = isRelay; });
   ['bUpDetail', 'puDetail'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.detail; });
+  ['bUpInterval', 'puInterval'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.interval; });
+  ['bUpBatch', 'puBatch'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.batchSize; });
+  ['bUpOverlap', 'puOverlap'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.overlap; });
+  ['bUpTile', 'puTile'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.tile; });
+  ['bUpTileOverlap', 'puTileOverlap'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.tileOverlap; });
+  ['bUpNoise', 'puNoise'].forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = u.noise; });
   ['bUpColorFix', 'puColorFix'].forEach(id => { const el = document.getElementById(id); if (el) el.value = u.colorFix; });
   document.getElementById('bUpRelayRow')?.classList.toggle('hidden', !isRelay);
   document.getElementById('bUpSeedRow')?.classList.toggle('hidden', isRelay);
@@ -6469,8 +6491,7 @@ function _normalizeRefmodItems(list) {
 function setGlobalRefmodStrength(kind, idx, rawVal) {
   const list = state[kind]?.refmods || [];
   if (!list[idx]) return;
-  const n = Number(rawVal);
-  const st = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1.0;
+  const st = Math.max(0, Math.min(1, numOr(rawVal, 1.0)));
   list[idx].strength = st;
   const map = { swap: ['bsRefmodList', 'psRefmodList'], video: ['bvRefmodList', 'pvRefmodList'], image: ['biRefmodList', 'piRefmodList'] };
   (map[kind] || []).forEach(cid => {
@@ -6544,8 +6565,7 @@ function setShotRefmodStrength(idx, rmIdx, rawVal) {
   }
   if (sh.refmod[rmIdx] == null) return;
   const parsed = _parseShotRefmodItem(sh.refmod[rmIdx]);
-  const n = Number(rawVal);
-  const st = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1.0;
+  const st = Math.max(0, Math.min(1, numOr(rawVal, 1.0)));
   sh.refmod[rmIdx] = Math.abs(st - 1.0) < 1e-6 ? parsed.name : `${parsed.name}:${st}`;
   ['bVidShotsList', 'pVidShotsList'].forEach(cid => {
     const card = document.getElementById(cid)?.querySelectorAll?.('.shot-card')?.[idx];
@@ -6719,7 +6739,7 @@ function addShotCard() {
 
 function importShotsJsonDialog() {
   const cur = JSON.stringify(state.video.shots || [], null, 2);
-  const raw = prompt('粘贴 --shots JSON 数组（或 {"shots":[...]}）：', cur);
+  const raw = prompt(I18n.text('粘贴 --shots JSON 数组（或 {"shots":[...]}）：'), cur);
   if (!raw) return;
   try {
     const parsed = JSON.parse(raw);
@@ -6923,10 +6943,14 @@ async function aiVideoPrompt(btn, opts = {}) {
       document.getElementById('pvWinMode').value = 'auto';
       schedulePreview(true);
     }
+    aiVidPromptFailed = false;
     toast(outBeats >= 2
       ? `AI 已按 ${outBeats} 段 || 分窗写入提示词`
-      : `AI 提示词已写入（${targetSec}s 单次整段节奏）`);
-  } catch (err) { toast(err.message); }
+      : `AI 提示词已写入（${targetSec}s 单次直出节奏）`);
+  } catch (err) {
+    aiVidPromptFailed = true;
+    toast(err.message);
+  }
   finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; } }
 }
 
@@ -7284,23 +7308,24 @@ function buildTaskPayload(forSubmit = false) {
       prompt_style: isPro ? document.getElementById('pSwapStyle').value : 'concise',
       is_turnaround: state.swap.isTurnaround,
       keep_bg: isPro ? document.getElementById('psKeepBg').checked : true,
-      blur_mode: (!isPro && state.swap.engine === 'viggle_edit') ? 'none' : (state.swap.blurMode || 'none'),
+      // viggle_edit uses pins/keyframes (no blur preprocessing) — never leak a stale blurMode
+      blur_mode: state.swap.engine === 'viggle_edit' ? 'none' : (state.swap.blurMode || 'none'),
       guide_mp: isPro ? document.getElementById('psGuideMp').value : 'auto',
       duration_mode: state.swap.durMode,
       start_sec: state.swap.startSec,
       aspect: state.swap.aspect,
       mp: state.swap.mp,
-      steps: isPro ? (Number(document.getElementById('psSteps').value) || 0) : 0,
+      steps: isPro ? Math.round(numOr(document.getElementById('psSteps').value, 0)) : 0,
       spark_mode: isPro ? (document.getElementById('psSpark')?.value || 'auto') : 'auto',
       window_mode: isPro ? (document.getElementById('psWinMode')?.value || 'auto') : 'auto',
-      window_frames: isPro ? (Number(document.getElementById('psWinF')?.value) || 141) : 141,
-      window_overlap: isPro ? (Number(document.getElementById('psWinO')?.value) || 39) : 39,
+      window_frames: isPro ? Math.round(numOr(document.getElementById('psWinF')?.value, 141)) : 141,
+      window_overlap: isPro ? Math.round(numOr(document.getElementById('psWinO')?.value, 39)) : 39,
       window_blend: isPro ? (document.getElementById('psWinBlend')?.value || 'auto') : 'auto',
       audio_mode: isPro ? document.getElementById('psAudio').value : 'auto',
-      crf: isPro ? numOr(document.getElementById('psCrf').value, 16) : 16,
+      crf: isPro ? Math.round(numOr(document.getElementById('psCrf').value, 16)) : 16,
       pix_fmt: isPro ? document.getElementById('psPixFmt').value : 'yuv420p',
       cuda_graph: isPro ? document.getElementById('psCudaGraph').value : 'auto',
-      seed: isPro ? numOr(document.getElementById('psSeed').value, 1489) : 1489,
+      seed: isPro ? Math.round(numOr(document.getElementById('psSeed').value, 1489)) : 1489,
       out_name: state.swap.outName || '',
       batch_count: Number(state.swap.batchCount) || 1,
       batch_seed_mode: state.swap.batchSeedMode || 'random',
@@ -7308,9 +7333,9 @@ function buildTaskPayload(forSubmit = false) {
       upscaler_scale: Number(state.swap.upscalerScale) || 2,
       upscaler_quant: state.swap.upscalerQuant || 'int8',
       upscaler_detail: Number.isFinite(Number(state.swap.upscalerDetail)) ? Number(state.swap.upscalerDetail) : 1.0,
-      upscaler_interval: Number(state.swap.upscalerInterval) || 15,
+      upscaler_interval: Math.round(numOr(state.swap.upscalerInterval, 15)),
       upscaler_color_fix: state.swap.upscalerColorFix || 'lab',
-      upscaler_tile: Number(state.swap.upscalerTile) || 0,
+      upscaler_tile: Math.round(numOr(state.swap.upscalerTile, 0)),
       extra_args: isPro ? document.getElementById('psExtra').value : '',
       expert_override: isPro && expertOverride
     };
@@ -7324,16 +7349,16 @@ function buildTaskPayload(forSubmit = false) {
       scale: Number(state.upscale.scale) || 2,
       quant: state.upscale.quant || 'int8',
       detail: Number.isFinite(Number(state.upscale.detail)) ? Number(state.upscale.detail) : 1.0,
-      interval: Number(state.upscale.interval) || 15,
+      interval: Math.round(numOr(state.upscale.interval, 15)),
       color_fix: state.upscale.colorFix || 'lab',
-      batch_size: Number(state.upscale.batchSize) || 0,
-      overlap: Number(state.upscale.overlap) || 0,
-      tile: Number(state.upscale.tile) || 0,
-      tile_overlap: Number(state.upscale.tileOverlap) || 0,
-      noise: Number(state.upscale.noise) || 0.0,
-      crf: isPro ? numOr(document.getElementById('puCrf')?.value, 16) : 16,
+      batch_size: Math.round(numOr(state.upscale.batchSize, 0)),
+      overlap: Math.round(numOr(state.upscale.overlap, 2)),
+      tile: Math.round(numOr(state.upscale.tile, 0)),
+      tile_overlap: Math.round(numOr(state.upscale.tileOverlap, 64)),
+      noise: Math.max(0, Math.min(2, numOr(state.upscale.noise, 1.0))),
+      crf: isPro ? Math.round(numOr(document.getElementById('puCrf')?.value, 16)) : 16,
       pix_fmt: isPro ? (document.getElementById('puPixFmt')?.value || 'yuv420p') : 'yuv420p',
-      seed: isPro ? numOr(document.getElementById('puSeed')?.value, -1) : -1,
+      seed: isPro ? Math.round(numOr(document.getElementById('puSeed')?.value, -1)) : -1,
       out_name: state.upscale.outName || '',
       batch_count: Number(state.upscale.batchCount) || 1,
       batch_seed_mode: state.upscale.batchSeedMode || 'random',
@@ -7352,6 +7377,18 @@ function buildTaskPayload(forSubmit = false) {
     const cleanShots = vsub === 'shots'
       ? (state.video.shots || []).map(sh => {
           const copy = { prompt: String(sh.prompt || ''), seconds: Number(sh.seconds) || 5, chain: sh.chain !== false };
+          // Preserve per-shot overrides verbatim (each maps to a valid --shots spec key)
+          if (sh.frames != null && String(sh.frames).trim() !== '') copy.frames = Math.round(Number(sh.frames));
+          if (sh.seed != null && String(sh.seed).trim() !== '') copy.seed = Math.round(Number(sh.seed));
+          if (sh.cfg != null && String(sh.cfg).trim() !== '') copy.cfg = Number(sh.cfg);
+          if (String(sh.prompt_neg || '').trim()) copy.prompt_neg = String(sh.prompt_neg);
+          if (sh.lora) copy.lora = String(sh.lora);
+          if (sh.sampler) copy.sampler = String(sh.sampler);
+          if (sh.steps != null && String(sh.steps).trim() !== '') copy.steps = Math.round(Number(sh.steps));
+          if (sh.knots) copy.knots = String(sh.knots);
+          if (sh.shift) copy.shift = String(sh.shift);
+          if (Array.isArray(sh.ref)) copy.ref = [...sh.ref];
+          else if (typeof sh.ref === 'string' && sh.ref.trim()) copy.ref = sh.ref.trim();
           if (isShotsRefmod) {
             if (Array.isArray(sh.refmod) && sh.refmod.length) copy.refmod = [...sh.refmod];
             else if (typeof sh.refmod === 'string' && sh.refmod.trim()) copy.refmod = sh.refmod.trim();
@@ -7367,7 +7404,7 @@ function buildTaskPayload(forSubmit = false) {
       lora: state.video.lora, lora_strength: state.video.loraStr,
       lora_mode: isPro ? document.getElementById('pvLoraMode').value : 'auto',
       lora2: isPro ? document.getElementById('pvLora2').value : '',
-      lora2_strength: isPro ? (Number(document.getElementById('pvLora2Str').value) || 0.8) : 0.8,
+      lora2_strength: isPro ? Math.max(0, Math.min(2, numOr(document.getElementById('pvLora2Str').value, 0.8))) : 0.8,
       dwd_adapter: dwdVal,
       text_encoder: isPro ? document.getElementById('pvTextEnc').value : '',
       dit_quant: isPro ? document.getElementById('pvDitQuant').value : 'auto',
@@ -7377,22 +7414,22 @@ function buildTaskPayload(forSubmit = false) {
       cuda_graph: isPro ? document.getElementById('pvCudaGraph').value : 'auto',
       ref_vlm_drop: isPro ? document.getElementById('pvRefVlmDrop').value : 'auto',
       ref_cache: isPro ? (document.getElementById('pvRefCache')?.value || 'off') : 'off',
-      crf: isPro ? numOr(document.getElementById('pvCrf').value, 16) : 16,
+      crf: isPro ? Math.round(numOr(document.getElementById('pvCrf').value, 16)) : 16,
       pix_fmt: isPro ? document.getElementById('pvPixFmt').value : 'yuv420p',
       prompt: vsub === 'shots' ? '' : state.video.prompt,
       prompt_neg: carrySampling ? (document.getElementById('pvNeg')?.value || '') : '',
       keep_raw_prompt: isPro ? document.getElementById('pvKeepRaw').checked : false,
       video_submode: vsub,
       ref_image: vsub === 'standard' ? state.video.singlePath : '',
-      ref_items: (vsub === 'multiref' || vsub === 'inpaint') ? state.video.multiItems.map(x => x.path) : [],
+      ref_items: vsub === 'multiref' ? state.video.multiItems.map(x => x.path) : [],
       first_frame: (vsub === 'fl2va' || isShotsFrames) ? state.video.firstPath : '',
       last_frame: (vsub === 'fl2va' || isShotsFrames) ? state.video.lastPath : '',
       audio_file: state.video.audioMode === 'custom_file' ? state.video.audioPath : '',
       canvas_path: vsub === 'inpaint' ? state.video.canvasPath : '',
       mask_path: vsub === 'inpaint' ? state.video.maskPath : '',
       mask_invert: vsub === 'inpaint' ? !!state.video.maskInvert : false,
-      mask_grow: vsub === 'inpaint' ? (Number(state.video.maskGrow) || 0) : 0,
-      mask_feather: vsub === 'inpaint' ? (Number(state.video.maskFeather) || 0) : 0,
+      mask_grow: vsub === 'inpaint' ? Math.round(numOr(state.video.maskGrow, 0)) : 0,
+      mask_feather: vsub === 'inpaint' ? Math.round(numOr(state.video.maskFeather, 0)) : 0,
       denoise: vsub === 'inpaint' ? (Number(state.video.denoise) || 0.85) : 0.85,
       diff_diffusion: vsub === 'inpaint' ? (state.video.diffDiffusion || 'auto') : 'auto',
       facefix: vsub === 'inpaint' ? !!state.video.facefix : false,
@@ -7403,7 +7440,7 @@ function buildTaskPayload(forSubmit = false) {
       mp: state.video.mp,
       seconds: state.video.seconds,
       sampler: carrySampling ? document.getElementById('pvSampler').value : 'auto',
-      steps: carrySampling ? (Number(document.getElementById('pvSteps').value) || 0) : 0,
+      steps: carrySampling ? Math.round(numOr(document.getElementById('pvSteps').value, 0)) : 0,
       cfg: carrySampling ? (Number(document.getElementById('pvCfg').value) || 1.0) : 1.0,
       shift: carrySampling ? document.getElementById('pvShift').value.trim() : '',
       knots: carrySampling ? document.getElementById('pvKnots').value.trim() : '',
@@ -7413,12 +7450,12 @@ function buildTaskPayload(forSubmit = false) {
       spark_min_rows: carrySampling && document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
       step_cache: carrySampling ? document.getElementById('pvStepCache').value : 'off',
       window_mode: isPro ? document.getElementById('pvWinMode').value : (dwdVal ? 'off' : 'auto'),
-      window_frames: isPro ? (Number(document.getElementById('pvWinF').value) || 141) : 141,
-      window_overlap: isPro ? (Number(document.getElementById('pvWinO').value) || 39) : 39,
+      window_frames: isPro ? Math.round(numOr(document.getElementById('pvWinF').value, 141)) : 141,
+      window_overlap: isPro ? Math.round(numOr(document.getElementById('pvWinO').value, 39)) : 39,
       window_blend: isPro ? document.getElementById('pvWinBlend').value : 'auto',
       window_rope: isPro ? document.getElementById('pvWinRope').value : 'local',
       audio_mode: state.video.audioMode,
-      seed: isPro ? numOr(document.getElementById('pvSeed').value, -1) : -1,
+      seed: isPro ? Math.round(numOr(document.getElementById('pvSeed').value, -1)) : -1,
       out_name: state.video.outName || '',
       batch_count: Number(state.video.batchCount) || 1,
       batch_seed_mode: state.video.batchSeedMode || 'random',
@@ -7426,9 +7463,9 @@ function buildTaskPayload(forSubmit = false) {
       upscaler_scale: Number(state.video.upscalerScale) || 2,
       upscaler_quant: state.video.upscalerQuant || 'int8',
       upscaler_detail: Number.isFinite(Number(state.video.upscalerDetail)) ? Number(state.video.upscalerDetail) : 1.0,
-      upscaler_interval: Number(state.video.upscalerInterval) || 15,
+      upscaler_interval: Math.round(numOr(state.video.upscalerInterval, 15)),
       upscaler_color_fix: state.video.upscalerColorFix || 'lab',
-      upscaler_tile: Number(state.video.upscalerTile) || 0,
+      upscaler_tile: Math.round(numOr(state.video.upscalerTile, 0)),
       extra_args: isPro ? document.getElementById('pvExtra').value : '',
       expert_override: isPro && expertOverride
     };
@@ -7455,9 +7492,9 @@ function buildTaskPayload(forSubmit = false) {
     diff_diffusion: isImgInpaint ? (state.image.diffDiffusion || 'auto') : 'auto',
     facefix: isImgInpaint ? !!state.image.facefix : false,
     refmods: _normalizeRefmodItems(state.image.refmods),
-    steps: isPro ? (Number(document.getElementById('piSteps').value) || 0) : 0,
+    steps: isPro ? Math.round(numOr(document.getElementById('piSteps').value, 0)) : 0,
     cfg: isPro ? (Number(document.getElementById('piCfg').value) || 1.0) : 1.0,
-    seed: isPro ? numOr(document.getElementById('piSeed').value, -1) : -1,
+    seed: isPro ? Math.round(numOr(document.getElementById('piSeed').value, -1)) : -1,
     out_name: state.image.outName || '',
     batch_count: Number(state.image.batchCount) || 1,
     batch_seed_mode: state.image.batchSeedMode || 'random',
@@ -7465,9 +7502,9 @@ function buildTaskPayload(forSubmit = false) {
     upscaler_scale: Number(state.image.upscalerScale) || 2,
     upscaler_quant: state.image.upscalerQuant || 'int8',
     upscaler_detail: Number.isFinite(Number(state.image.upscalerDetail)) ? Number(state.image.upscalerDetail) : 1.0,
-    upscaler_interval: Number(state.image.upscalerInterval) || 15,
+    upscaler_interval: Math.round(numOr(state.image.upscalerInterval, 15)),
     upscaler_color_fix: state.image.upscalerColorFix || 'lab',
-    upscaler_tile: Number(state.image.upscalerTile) || 0,
+    upscaler_tile: Math.round(numOr(state.image.upscalerTile, 0)),
     extra_args: isPro ? document.getElementById('piExtra').value : '',
     expert_override: isPro && expertOverride
   };
@@ -7489,14 +7526,25 @@ async function applyFixPatch(patch) {
     applyRecipe(patch.recipe_id, { preserveCanvas: true });
     return;
   }
+  const setOptVal = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
   if (task === 'upscale') {
     if (patch.upscaler != null) syncUpscaleField('upscaler', patch.upscaler);
     if (patch.scale != null || patch.upscaler_scale != null) syncUpscaleField('scale', patch.scale ?? patch.upscaler_scale);
     if (patch.quant != null || patch.upscaler_quant != null) syncUpscaleField('quant', patch.quant ?? patch.upscaler_quant);
+    if (patch.tile != null || patch.upscaler_tile != null) syncUpscaleField('tile', patch.tile ?? patch.upscaler_tile);
+    if (patch.tile_overlap != null) syncUpscaleField('tileOverlap', patch.tile_overlap);
+    if (patch.overlap != null) syncUpscaleField('overlap', patch.overlap);
+    if (patch.batch_size != null) syncUpscaleField('batchSize', patch.batch_size);
+    if (patch.noise != null) syncUpscaleField('noise', patch.noise);
+    if (patch.detail != null) syncUpscaleField('detail', patch.detail);
+    if (patch.interval != null) syncUpscaleField('interval', patch.interval);
+    if (patch.color_fix != null) syncUpscaleField('colorFix', patch.color_fix);
+    if (patch.extra_args != null) setOptVal('puExtra', patch.extra_args);
   } else if (task === 'video') {
     if (patch.checkpoint != null) document.getElementById('pvCkpt').value = patch.checkpoint;
     if (patch.dit_quant != null) document.getElementById('pvDitQuant').value = patch.dit_quant;
     if (patch.attn_quant != null) document.getElementById('pvAttnQuant').value = patch.attn_quant;
+    if (patch.vae_enc_quant != null) document.getElementById('pvVaeEnc').value = patch.vae_enc_quant;
     if (patch.vae_dec_quant != null) document.getElementById('pvVaeDec').value = patch.vae_dec_quant;
     if (patch.ref_cache != null) document.getElementById('pvRefCache').value = patch.ref_cache;
     if (patch.lora_mode != null) document.getElementById('pvLoraMode').value = patch.lora_mode;
@@ -7527,7 +7575,11 @@ async function applyFixPatch(patch) {
     if (patch.window_blend != null) document.getElementById('pvWinBlend').value = patch.window_blend;
     if (patch.denoise != null) syncInpaintField('video', 'denoise', patch.denoise);
     if (patch.mp != null) syncVidField('mp', patch.mp);
-    if (patch.seconds != null) syncVidField('seconds', patch.seconds);
+    if (patch.seconds != null) {
+      const s = String(patch.seconds);
+      if (['2.5', '3', '5', '10', '15', '20', '30', '45', '60', '90', '120'].includes(s)) onVidDurPreset('p', s);
+      else { onVidDurPreset('p', 'custom'); syncVidField('seconds', patch.seconds, { keepCustom: true }); }
+    }
     if (patch.audio_mode != null) syncVidField('audio', patch.audio_mode);
     if (patch.video_submode != null) setVidSubmode(patch.video_submode);
     if (patch.upscaler != null) syncChainedUpscale('video', 'upscaler', patch.upscaler);
@@ -7541,6 +7593,12 @@ async function applyFixPatch(patch) {
       await aiVideoPrompt(null, { forceBeats: Number(patch.ai_split_beats) });
     }
     if (patch.extra_args != null) document.getElementById('pvExtra').value = patch.extra_args;
+    if (state.video.proCustomized && activeRecipeId) {
+      activeRecipeId = '';
+      renderRecipePills();
+      syncBeginnerRecipeSelect();
+      updateBeginnerSyncBanner();
+    }
     drawSig();
   } else if (task === 'swap') {
     if (patch.swap_engine != null) setSwapEngine(patch.swap_engine, { preserveCkpt: patch.checkpoint == null, preserveMp: true, silent: true });
@@ -7551,10 +7609,29 @@ async function applyFixPatch(patch) {
     if (patch.ref_cache != null) document.getElementById('psRefCache').value = patch.ref_cache;
     if (patch.pins != null) syncSwapField('pins', patch.pins);
     if (patch.duration_mode != null) syncSwapField('dur', patch.duration_mode);
+    if (patch.keyframe_until != null) syncSwapField('keyframeUntil', patch.keyframe_until);
+    if (patch.ref_mask != null) {
+      state.swap.maskPath = String(patch.ref_mask || '');
+      const clrBtn = document.getElementById('psMaskClr');
+      if (clrBtn) clrBtn.classList.toggle('hidden', !state.swap.maskPath);
+      const mBtn = document.getElementById('psMaskBtn');
+      if (mBtn) mBtn.textContent = _shotBaseName(state.swap.maskPath) || '上传黑白遮罩 (可选)';
+    }
     refreshCompatibilitySelects();
     if (patch.lora != null) syncSwapField('lora', patch.lora);
+    if (patch.lora_mode != null) setOptVal('psLoraMode', patch.lora_mode);
+    if (patch.lora2 != null) setOptVal('psLora2', patch.lora2);
     if (patch.ref_tokens != null) document.getElementById('psRefTokens').value = patch.ref_tokens;
     if (patch.steps != null) document.getElementById('psSteps').value = patch.steps;
+    if (patch.cfg != null) setOptVal('psCfg', patch.cfg);
+    if (patch.sampler != null) setOptVal('psSampler', patch.sampler);
+    if (patch.knots != null) setOptVal('psKnots', patch.knots);
+    if (patch.shift != null) setOptVal('psShift', patch.shift);
+    if (patch.step_cache != null) setOptVal('psStepCache', patch.step_cache);
+    if (patch.spark_mode != null) setOptVal('psSpark', patch.spark_mode);
+    if ('spark_tau' in patch) setOptVal('psTau', patch.spark_tau ?? '');
+    if ('spark_warmup' in patch) setOptVal('psWarm', patch.spark_warmup ?? '');
+    if ('spark_min_rows' in patch) setOptVal('psMinRows', patch.spark_min_rows ?? '');
     if (patch.window_mode != null) {
       document.getElementById('psWinMode').value = patch.window_mode;
       document.getElementById('psWinManualRow').classList.toggle('hidden', patch.window_mode !== 'manual');
@@ -7578,15 +7655,25 @@ async function applyFixPatch(patch) {
     if (patch.diff_diffusion != null) syncInpaintField('image', 'diffDiffusion', patch.diff_diffusion);
     refreshCompatibilitySelects();
     if (patch.lora != null) syncImgField('lora', patch.lora);
+    if (patch.steps != null) document.getElementById('piSteps').value = patch.steps;
+    if (patch.cfg != null) document.getElementById('piCfg').value = patch.cfg;
+    if (patch.sampler != null) setOptVal('piSampler', patch.sampler);
+    if (patch.knots != null) setOptVal('piKnots', patch.knots);
+    if (patch.dit_quant != null) setOptVal('piDitQuant', patch.dit_quant);
+    if (patch.attn_quant != null) setOptVal('piAttnQuant', patch.attn_quant);
+    if (patch.vae_dec_quant != null) setOptVal('piVaeDec', patch.vae_dec_quant);
+    updateImgEngineBadge();
     if (patch.upscaler != null) syncChainedUpscale('image', 'upscaler', patch.upscaler);
     if (patch.upscaler_scale != null) syncChainedUpscale('image', 'scale', patch.upscaler_scale);
     if (patch.upscaler_quant != null) syncChainedUpscale('image', 'quant', patch.upscaler_quant);
     if (patch.upscaler_detail != null) syncChainedUpscale('image', 'detail', patch.upscaler_detail);
+    if (patch.upscaler_interval != null) syncChainedUpscale('image', 'interval', patch.upscaler_interval);
     if (patch.upscaler_color_fix != null) syncChainedUpscale('image', 'colorFix', patch.upscaler_color_fix);
     if (patch.upscaler_tile != null) syncChainedUpscale('image', 'tile', patch.upscaler_tile);
     if (patch.extra_args != null) document.getElementById('piExtra').value = patch.extra_args;
   }
-  toast('已一键修复参数冲突');
+  if (!(task === 'video' && aiVidPromptFailed)) toast('已一键修复参数冲突');
+  aiVidPromptFailed = false;
   schedulePreview(true);
 }
 
@@ -7668,21 +7755,34 @@ function openPreflightModal(plan) {
     ? '以下参数冲突会导致引擎报错、画质崩坏或严重降速，请先一键修复后再启动。'
     : (plan.has_warnings ? '未发现阻断性错误，但检测到性能/显存风险提示，建议一键优化或确认后继续。' : '所有 L0–L6 优先级规则与显存安全线已全部通过！');
 
-  const chips = [
-    ...(eff.gpu_count > 1 || eff.gpu_device > 0 ? [`GPU #${eff.gpu_device}`] : []),
-    ...(eff.swap_engine === 'viggle_swap' ? ['Viggle Remake 换人 (6步)'] : (eff.swap_engine === 'viggle_edit' ? ['Viggle Remake 编辑 (6步)'] : [])),
-    ...(eff.pins ? [`Pins: ${eff.pins}`] : []),
-    ...(eff.attn_quant === 'fp4' ? ['Attn: FP4 (50系)'] : []),
-    ...(eff.ref_cache && eff.ref_cache !== 'off' ? [`RefCache: ${eff.ref_cache}`] : []),
-    `底座: ${eff.checkpoint || 'auto'}`,
-    `LoRA: ${eff.lora || 'none'}`,
-    `画布: ${eff.size || '-'} · ${eff.frames || 1}f`,
-    ...(eff.video_submode === 'shots' && eff.shots_count ? [`故事板连拍: ${eff.shots_count} 镜`] : []),
-    ...((eff.refmods || []).length ? [`RefMod: ${eff.refmods.length}`] : []),
-    ...(eff.gpu_limit > 0 ? [`GPU上限: ${eff.gpu_limit}%`] : []),
-    eff.use_window ? `分窗: ${eff.actual_windows || 2}窗 (${eff.window_frames}/${eff.window_overlap}f)` : '单次整段直出',
-    eff.vram_budget ? `按块流式: ${eff.vram_budget}` : '全块常驻'
-  ];
+  // Standalone upscale renders ONLY clean upscaler chips — no bogus DiT/LoRA/canvas/
+  // single-pass/(串联) chips that only make sense for generation tasks.
+  const chips = task === 'upscale'
+    ? [
+        ...(eff.gpu_count > 1 || eff.gpu_device > 0 ? [`GPU #${eff.gpu_device}`] : []),
+        `独立超分: ${eff.upscaler || 'relayvsr'}`,
+        ...(eff.scale ? [`${Number(eff.scale)}×`] : []),
+        ...(eff.gpu_limit > 0 ? [`GPU上限: ${eff.gpu_limit}%`] : []),
+        eff.vram_budget ? `按块流式: ${eff.vram_budget}` : '全块常驻',
+      ]
+    : [
+        ...(eff.gpu_count > 1 || eff.gpu_device > 0 ? [`GPU #${eff.gpu_device}`] : []),
+        ...(eff.swap_engine === 'viggle_swap' ? ['Viggle Remake 换人 (6步)'] : (eff.swap_engine === 'viggle_edit' ? ['Viggle Remake 编辑 (6步)'] : [])),
+        ...(eff.pins ? [`Pins: ${eff.pins}`] : []),
+        ...(eff.attn_quant === 'fp4' ? ['Attn: FP4 (50系)'] : []),
+        ...(eff.ref_cache && eff.ref_cache !== 'off' ? [`RefCache: ${eff.ref_cache}`] : []),
+        `底座: ${eff.checkpoint || 'auto'}`,
+        `LoRA: ${eff.lora || 'none'}`,
+        `画布: ${eff.size || '-'} · ${eff.frames || 1}f`,
+        ...(eff.video_submode === 'shots' && eff.shots_count ? [`故事板连拍: ${eff.shots_count} 镜`] : []),
+        ...((eff.refmods || []).length ? [`RefMod: ${eff.refmods.length}`] : []),
+        ...(eff.gpu_limit > 0 ? [`GPU上限: ${eff.gpu_limit}%`] : []),
+        eff.use_window ? `分窗: ${eff.actual_windows || 2}窗 (${eff.window_frames}/${eff.window_overlap}f)` : '单次整段直出',
+        eff.vram_budget ? `按块流式: ${eff.vram_budget}` : '全块常驻',
+        ...(eff.upscaler && eff.upscaler !== 'off'
+          ? [`超分: ${eff.upscaler_family === 'relayvsr' ? 'RelayVSR' : 'SeedVR2'} (串联)`]
+          : []),
+      ];
   document.getElementById('pfSnap').innerHTML = chips.map(t => `<span class="pf-chip">${esc(t)}</span>`).join('');
 
   const listEl = document.getElementById('pfList');
@@ -8178,7 +8278,7 @@ function selectGalleryItem(item) {
 }
 
 function pauseAllStageVideos() {
-  ['vidSwapOrig', 'vidSwapOut', 'vidCurtOrig', 'vidCurtOut', 'vidMainOut'].forEach(id => {
+  ['vidSwapOrig', 'vidSwapOut', 'vidCurtOrig', 'vidCurtOut', 'vidMainOut', 'vidUpOut'].forEach(id => {
     const v = document.getElementById(id);
     if (v) { try { v.pause(); } catch {} }
   });
@@ -8417,10 +8517,13 @@ function applyMetaParamsToWorkspace(kind, p) {
   };
   if (p.out_name != null) syncBatchField('outName', p.out_name);
   if (kind === 'upscale') {
+    const prevUpPath = state.upscale.inputPath;
     state.upscale.inputPath = p.input_path || '';
     state.upscale.inputName = _shotBaseName(p.input_path);
     state.upscale.inputUrl = _restoreUploadUrl(p.input_path);
     state.upscale.inputMediaType = p.input_path ? _guessMediaType(p.input_path) : '';
+    // Input changed -> the cached probe (dimensions/fps) is stale.
+    if (p.input_path !== prevUpPath) state.upscale.inputMeta = null;
     renderUpscaleDrops();
     if (p.upscaler) syncUpscaleField('upscaler', p.upscaler);
     if (p.scale != null) syncUpscaleField('scale', p.scale);
@@ -8475,7 +8578,11 @@ function applyMetaParamsToWorkspace(kind, p) {
         ? ((p.last_frame === prevL && state.video.lastUrl) ? state.video.lastUrl : _restoreUploadUrl(p.last_frame))
         : '';
     }
-    if (p.video_submode && ['standard', 'multiref', 'fl2va', 'inpaint', 'shots'].includes(p.video_submode)) setVidSubmode(p.video_submode);
+    if (p.video_submode != null || p.ref_image != null || p.canvas_path != null) {
+      // Legacy entries without video_submode must fall back to standard, not keep stale UI
+      const sub = ['standard', 'multiref', 'fl2va', 'inpaint', 'shots'].includes(p.video_submode) ? p.video_submode : 'standard';
+      setVidSubmode(sub);
+    }
     if (Array.isArray(p.shots) && p.shots.length) {
       state.video.shots = p.shots.map(s => ({
         ...s,
@@ -8504,7 +8611,7 @@ function applyMetaParamsToWorkspace(kind, p) {
     if (p.seconds) {
       const s = String(p.seconds);
       if (['2.5','3','5','10','15','20','30','45','60','90','120'].includes(s)) onVidDurPreset('p', s);
-      else { onVidDurPreset('p', 'custom'); syncVidField('seconds', p.seconds); }
+      else { onVidDurPreset('p', 'custom'); syncVidField('seconds', p.seconds, { keepCustom: true }); }
     }
     if (p.audio_mode) syncVidField('audio', p.audio_mode);
     if (p.keep_raw_prompt != null) document.getElementById('pvKeepRaw').checked = !!p.keep_raw_prompt;
@@ -8575,7 +8682,10 @@ function applyMetaParamsToWorkspace(kind, p) {
     state.image.maskName = _shotBaseName(p.mask_path);
     state.image.maskUrl = _restoreUploadUrl(p.mask_path);
     renderInpaintDrops('image');
-    if (p.image_submode && ['standard', 'inpaint'].includes(p.image_submode)) setImgSubmode(p.image_submode);
+    if (p.image_submode != null || p.canvas_path != null) {
+      const imgSub = ['standard', 'inpaint'].includes(p.image_submode) ? p.image_submode : 'standard';
+      setImgSubmode(imgSub);
+    }
     if (p.denoise != null) syncInpaintField('image', 'denoise', p.denoise);
     if (p.mask_grow != null) syncInpaintField('image', 'maskGrow', p.mask_grow);
     if (p.mask_feather != null) syncInpaintField('image', 'maskFeather', p.mask_feather);
@@ -8611,12 +8721,15 @@ function applyMetaParamsToWorkspace(kind, p) {
     if (p.extra_args != null) document.getElementById('piExtra').value = p.extra_args;
     schedulePreview(true);
   } else if (kind === 'swap') {
+    const prevGuide = state.swap.vidPath;
     state.swap.rolePath = p.role_image || '';
     state.swap.roleName = _shotBaseName(p.role_image);
     state.swap.roleUrl = _restoreUploadUrl(p.role_image);
     state.swap.vidPath = p.guide_video || '';
     state.swap.vidName = _shotBaseName(p.guide_video);
     state.swap.vidUrl = _restoreUploadUrl(p.guide_video);
+    // Guide changed -> cached probe (suggested aspect/duration) is stale.
+    if (p.guide_video !== prevGuide) state.swap.vidMeta = null;
     state.swap.extraRefs = Array.isArray(p.extra_ref_images)
       ? p.extra_ref_images.filter(Boolean).map(rp => ({ path: rp, url: _restoreUploadUrl(rp), name: _shotBaseName(rp) }))
       : [];
@@ -8626,7 +8739,11 @@ function applyMetaParamsToWorkspace(kind, p) {
     document.getElementById('psMaskClr')?.classList.toggle('hidden', !state.swap.maskPath);
     renderSwapDrops();
     renderSwapExtraList();
-    if (p.swap_engine) setSwapEngine(p.swap_engine, { preserveCkpt: true, preserveMp: true, silent: true });
+    if (p.swap_engine != null || p.guide_video != null) {
+      // Legacy entries without swap_engine must fall back to ref2va, not keep stale UI
+      const eng = ['ref2va', 'viggle_swap', 'viggle_edit'].includes(p.swap_engine) ? p.swap_engine : 'ref2va';
+      setSwapEngine(eng, { preserveCkpt: true, preserveMp: true, silent: true });
+    }
     if (p.role_desc != null) syncSwapField('role', p.role_desc);
     if (p.target_desc != null) syncSwapField('target', p.target_desc);
     if (p.custom_prompt != null) syncSwapField('customPrompt', p.custom_prompt);
@@ -8651,7 +8768,11 @@ function applyMetaParamsToWorkspace(kind, p) {
     setIfOpt('psRefCache', p.ref_cache || 'off', 'off');
     setIfOpt('psGuideMp', p.guide_mp || 'auto', 'auto');
     refreshCompatibilitySelects();
-    if (p.lora != null) syncSwapField('lora', p.lora);
+    if (p.lora != null) {
+      const swLEl = document.getElementById('psLora');
+      const swOkL = !swLEl || [...swLEl.options].some(o => o.value === p.lora);
+      syncSwapField('lora', swOkL ? p.lora : 'auto');
+    }
     if (p.lora_strength != null) syncSwapField('loraStr', p.lora_strength);
     if (p.ref_tokens) document.getElementById('psRefTokens').value = p.ref_tokens;
     state.swap.refmods = _normalizeRefmodItems(p.refmods || []);
@@ -8916,7 +9037,11 @@ function toggleHistorySelectOne(id, checked) {
 
 function _historyParamsTableHtml(params) {
   if (!params || typeof params !== 'object') return '';
-  const keys = ['checkpoint', 'lora', 'lora_strength', 'swap_engine', 'video_submode', 'aspect', 'mp', 'megapixels', 'seconds', 'duration_mode', 'sampler', 'steps', 'cfg', 'seed', 'out_name'];
+  const keys = [
+    'checkpoint', 'lora', 'lora_strength', 'swap_engine', 'video_submode', 'aspect', 'mp', 'megapixels',
+    'seconds', 'duration_mode', 'sampler', 'steps', 'cfg', 'seed', 'out_name',
+    'upscaler', 'scale', 'quant', 'detail', 'interval', 'color_fix', 'batch_size', 'overlap', 'tile', 'tile_overlap', 'noise',
+  ];
   const rows = [];
   keys.forEach(k => {
     const v = params[k];
@@ -8943,7 +9068,9 @@ function renderHistoryPane() {
     const st = it.status || 'done';
     const checked = historySelected.has(it.id) ? 'checked' : '';
     const srcTag = it.source === 'mcp' ? '<span class="td-pill mcp" data-i18n-skip>LAN MCP</span>' : '';
-    const canLastFrame = st === 'done' && ['video', 'swap'].includes(it.kind) && (it.output_rel || it.output_name);
+    const outPath = it.output_path || it.result?.path || '';
+    const isImgOut = /\.(png|jpe?g|webp)$/i.test(it.output_rel || it.output_name || it.result_url || '');
+    const canLastFrame = st === 'done' && ['video', 'swap', 'upscale'].includes(it.kind) && !isImgOut && (it.output_rel || it.output_name);
     const thumbHtml = (st === 'done' && it.result_url)
       ? ((it.kind === 'image' || (it.kind === 'upscale' && /\.(png|jpe?g|webp)$/i.test(it.output_name || it.result_url || '')))
           ? `<a href="${esc(it.result_url)}" target="_blank" rel="noopener"><img class="td-thumb" src="${esc(it.result_url)}" loading="lazy" /></a>`
@@ -8978,7 +9105,7 @@ function renderHistoryPane() {
         <button type="button" class="btn btn-sm btn-blue" onclick="rerunHistoryTask('${esc(it.id)}')">直接重跑</button>
         <button type="button" class="btn btn-sm" onclick="prefillFromHistory('${esc(it.id)}')">回填修改</button>
         ${canLastFrame ? `<button type="button" class="btn btn-sm" data-kind="${esc(it.kind)}" data-rel="${esc(it.output_rel || it.output_name)}" onclick="extractLastFrameToVideo(this.dataset.kind, this.dataset.rel)">尾帧续拍</button>` : ''}
-        ${(st === 'done' && it.output_path) ? `<button type="button" class="btn btn-sm" onclick="handoffHistoryToUpscale('${esc(it.id)}')">2× 超分</button>` : ''}
+        ${(st === 'done' && outPath) ? `<button type="button" class="btn btn-sm" onclick="handoffHistoryToUpscale('${esc(it.id)}')">2× 超分</button>` : ''}
         ${(st === 'done' && it.result_url) ? `<a class="btn btn-sm" href="${esc(it.result_url)}" download>下载</a>` : ''}
         <button type="button" class="btn btn-sm" onclick="deleteHistoryTask('${esc(it.id)}')">删除</button>
       </div>
@@ -8999,10 +9126,11 @@ async function rerunHistoryTask(id) {
 
 function handoffHistoryToUpscale(id) {
   const it = historyItems.find(x => x.id === id);
-  if (!it || !it.output_path) return toast('未找到该历史成片路径');
-  state.upscale.inputPath = it.output_path;
+  const outPath = it?.output_path || it?.result?.path || '';
+  if (!it || !outPath) return toast('未找到该历史成片路径');
+  state.upscale.inputPath = outPath;
   state.upscale.inputUrl = it.result_url || '';
-  state.upscale.inputName = it.output_name || _shotBaseName(it.output_path);
+  state.upscale.inputName = it.output_name || _shotBaseName(outPath);
   state.upscale.inputMediaType = /\.(png|jpe?g|webp)$/i.test(state.upscale.inputName) ? 'image' : 'video';
   state.upscale.inputMeta = null;
   renderUpscaleDrops();
@@ -9102,6 +9230,7 @@ function renderGpuOptions(selEl, gpus, activeDev) {
 }
 
 async function onSwitchGpuDevice(rawVal, opts = {}) {
+  const selEls = [document.getElementById('cfgGpuSel'), document.getElementById('mgrGpuSel')].filter(Boolean);
   const dev = Math.max(0, Number(rawVal) || 0);
   try {
     await apiJson('/api/settings', { method: 'POST', body: JSON.stringify({ gpu_device: dev }) });
@@ -9116,6 +9245,10 @@ async function onSwitchGpuDevice(rawVal, opts = {}) {
     const gpuName = appStatus?.env?.doctor?.gpu_name || `GPU #${dev}`;
     toast(`已切换运行显卡：GPU #${dev} · ${I18n.protect(gpuName)}`);
   } catch (err) {
+    // `onchange` already mutated the select to the failed device before this ran, so
+    // revert BOTH selects to the device the backend still reports as active.
+    const activeDev = String(Number(appStatus?.env?.active_gpu_device ?? appStatus?.env?.doctor?.gpu_device ?? 0) || 0);
+    selEls.forEach(el => { el.value = activeDev; });
     toast(err.message);
   }
 }
@@ -9355,7 +9488,7 @@ function togglePkg(id) {
   else mgrPkgs.add(id);
   renderModelManager();
 }
-function toggleAllPkgs() { mgrPkgs = new Set(['swap', 'image', 'video', 'remake', 'upscale_relayvsr', 'upscale_seedvr2_3b']); renderModelManager(); }
+function toggleAllPkgs() { mgrPkgs = new Set(['swap', 'image', 'video', 'remake', 'upscale_relayvsr', 'upscale_seedvr2_3b', 'upscale_seedvr2_7b']); renderModelManager(); }
 
 async function browseFolder(targetInputId) {
   try {
@@ -9830,7 +9963,7 @@ function syncUpdateMetaFromStatus() {
     updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || appStatus.version || '0.4.8',
+      current_version: u.current_version || appStatus.version || '0.4.9',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -9880,7 +10013,7 @@ function renderTopUpdatePill() {
 function renderUpdateModal() {
   const info = updateInfo || {};
   const localMeta = appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.8';
+  const curVer = info.current_version || localMeta.current_version || appStatus?.version || '0.4.9';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
@@ -10131,6 +10264,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   syncVidField('aspect', '16:9');
   syncImgField('aspect', '9:16');
   syncSwapField('aspect', 'auto');
+  syncUpscaleField('upscaler', state.upscale.upscaler);
   ['bVidPrompt', 'pVidPrompt', 'bSwapEditPrompt', 'pSwapCustomPrompt', 'bImgPrompt', 'pImgPrompt'].forEach(id => {
     bindRefAutocomplete(document.getElementById(id));
   });

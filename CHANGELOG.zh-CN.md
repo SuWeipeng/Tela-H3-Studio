@@ -6,6 +6,22 @@
 
 ---
 
+## v0.4.9（2026-12-10）
+
+### 自定义时长修复与 Studio ↔ `tela` 全链路深度审计
+- **视频自定义时长（`durCustomMode`）修复**：
+  - 引入显式 `durCustomMode` 状态标志与 `syncVidField('seconds', ..., { keepCustom: true })`，彻底修复选择「自定义秒数」后输入过程（含清空重输、偶合预设秒数或含小数输入）触发下拉框自动回弹并隐藏输入框的 Bug。
+- **核心 CLI 编译与路径解析对齐**：
+  - **局部重绘（Inpaint）`--frames` 自动对齐底图时长**：上传 `--canvas` 底板视频后自动按画布真实帧数对齐 `17k+5` / `4k+1` 网格，不再退回默认 5 秒。
+  - **ComfyUI 回退模型库与环境透传**：在 `render`、`quantize`、`refmod` 子进程统一保留 `TELA_MODELS`，存在外部 ComfyUI 共享目录时省略 `--models` 以免遮蔽多目录发现；显式输出 `--cuda-graph auto` 对齐 UI 默认值。
+  - **VAE 与文本编码器精度解析**：强制 `--video-vae-decode` 先于 `--quant vae-video-dec=...` 输出避免路径被覆盖；新增 `_resolve_auto_text_encoder_cli` 修正全局 `text_quant` 与兼容项 `text_int4` 解析优先级；文本编码器改为全键扫描区分 BF16 与 INT8 权重；`_worker_build_refmod()` 补齐显存/内存预算与配置对齐。
+- **独立超分、故事板、换人与设置加固**：
+  - **独立超分全链路打通与面板净化**：统一 `task_queue.py`、`mcp_server.py` 与历史记录/画廊的 `output_path` 传递与尾帧续拍支持；对齐 SeedVR2 默认修饰参数（`overlap=2`、`tile-overlap=64`、`noise=1.0`，且 `0` 值不再被吞掉）与 F32 权重 `quant=bf16` 支持；优化独立超分 Preflight 弹窗仅展示超分专属标签。
+  - **故事板与换人护栏**：完整保留逐镜 `frames` / `seed` / `cfg` / `lora` / `sampler` / `steps` / `knots` / `shift` / `ref`，规范化标量 `--shift`（`X → X/3`）并校验 `steps >= 1`、补齐逐镜 `refmod` 状态重置；按 `17k+5` 校验 `--pins` 并拦截分窗与 `keyframe-until`/`--ref-mask` 互斥；支持子目录 CodecOPSD 识别与严格 `pcrg[:drop[:sigma]]` 范围校验；清理多参音频后缀及换人模糊失败残留临时文件。
+  - **设置与多卡切换稳定性**：修复多卡切换失败时下拉框回滚失效的问题；对非显存/内存编辑的设置保存自动安全钳位过期自定义上限；将 MCP `submit_video` `seconds` 上限对齐至 `600` 秒并补全热更新核心文件清单。
+
+---
+
 ## v0.4.8（2026-12-10）
 
 ### 管线级串联超分体验升级与防重叠加护栏

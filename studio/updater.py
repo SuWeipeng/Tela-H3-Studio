@@ -61,6 +61,8 @@ REQUIRED_CORE_FILES: frozenset[str] = frozenset({
     "studio/updater.py",
     "studio/i18n.py",
     "studio/model_registry.py",
+    "studio/task_queue.py",
+    "studio/mcp_server.py",
     "studio/bootstrap.ps1",
     "studio/static/index.html",
     "studio/static/i18n.js",
